@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -12,9 +7,79 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ForgeStatus {
+  creating
+  active
+  deleting
+  error
+}
+
+enum WorkspaceDesiredState {
+  stopped
+  running
+}
+
+enum WorkspaceStatus {
+  stopped
+  starting
+  ready
+  stopping
+  error
+}
+
 model User {
-  id               String   @id @default(uuid())
-  email            String   @unique
-  username         String   @unique
-  password         String
+  id            String   @id @default(uuid()) @db.Uuid
+  username      String   @unique
+  email         String   @unique
+  password_hash String
+  image_url     String?
+  created_at    DateTime @default(now()) @db.Timestamptz(3)
+  updated_at    DateTime @updatedAt @db.Timestamptz(3)
+  forges        Forge[]
+}
+
+model Template {
+  id              String   @id @default(uuid()) @db.Uuid
+  slug            String   @unique
+  name            String
+  description     String?
+  language        String
+  s3_prefix       String
+  workspace_image String
+  is_active       Boolean  @default(true)
+  created_at      DateTime @default(now()) @db.Timestamptz(3)
+  updated_at      DateTime @updatedAt @db.Timestamptz(3)
+  forges          Forge[]
+}
+
+model Forge {
+  id          String      @id @default(uuid()) @db.Uuid
+  owner_id    String      @db.Uuid
+  template_id String      @db.Uuid
+  name        String
+  slug        String
+  status      ForgeStatus @default(creating)
+  created_at  DateTime    @default(now()) @db.Timestamptz(3)
+  updated_at  DateTime    @updatedAt @db.Timestamptz(3)
+  owner       User        @relation(fields: [owner_id], references: [id], onDelete: Cascade)
+  template    Template    @relation(fields: [template_id], references: [id], onDelete: Restrict)
+  workspace   Workspace?
+
+  @@unique([owner_id, slug])
+  @@index([owner_id])
+  @@index([template_id])
+}
+
+model Workspace {
+  id               String                @id @default(uuid()) @db.Uuid
+  forge_id         String                @unique @db.Uuid
+  desired_state    WorkspaceDesiredState @default(stopped)
+  status           WorkspaceStatus      @default(stopped)
+  last_activity_at DateTime?             @db.Timestamptz(3)
+  last_started_at  DateTime?             @db.Timestamptz(3)
+  last_stopped_at  DateTime?             @db.Timestamptz(3)
+  error_message    String?
+  created_at       DateTime              @default(now()) @db.Timestamptz(3)
+  updated_at       DateTime              @updatedAt @db.Timestamptz(3)
+  forge            Forge                 @relation(fields: [forge_id], references: [id], onDelete: Cascade)
 }
