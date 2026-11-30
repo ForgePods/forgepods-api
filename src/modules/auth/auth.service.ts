@@ -1,0 +1,47 @@
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import env from "../../config/env.js";
+import { createUser, findCredentials, findPublicUser } from "./auth.repository.js";
+import type { Login, Registration } from "./auth.schema.js";
+
+export const sessionLifetimeMs = 24 * 60 * 60 * 1000;
+
+function deriveKey(password: string, salt: string): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+        scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (err, key) => {
+            if (err) reject(err);
+            else resolve(key);
+        });
+    });
+}
+
+export async function register({ username, email, password }: Registration) {
+    const salt = randomBytes(16).toString("hex");
+    const key = await deriveKey(password, salt);
+    return createUser(username, email, `scrypt-v1:${salt}:${key.toString("hex")}`);
+}
+
+function signature(payload: string) {
+    return createHmac("sha256", env.SESSION_SECRET).update(payload).digest("hex");
+}
+
+export async function login({ email, password }: Login) {
+    const user = await findCredentials(email);
+    const match = /^scrypt-v1:([a-f0-9]{32}):([a-f0-9]{128})$/.exec(user?.password_hash ?? "");
+    // Perform the same expensive password check for unknown accounts.
+    const key = await deriveKey(password, match?.[1] ?? "0".repeat(32));
+    const valid = timingSafeEqual(key, Buffer.from(match?.[2] ?? "0".repeat(128), "hex"));
+    if (!user || !match || !valid) return null;
+
+    const payload = `${user.id}.${Date.now() + sessionLifetimeMs}`;
+    return `${payload}.${signature(payload)}`;
+}
+
+export function getSessionUser(token: string) {
+    const match = /^([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.(\d{13})\.([a-f0-9]{64})$/.exec(token);
+    if (!match) return null;
+    const [, id, expires, mac] = match;
+    if (!id || !mac || Number(expires) <= Date.now()) return null;
+    const expected = signature(`${id}.${expires}`);
+    if (!timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(mac, "hex"))) return null;
+    return findPublicUser(id);
+}

@@ -1,0 +1,26 @@
+import prisma from "../../config/database/prismaClient.js";
+import { Prisma } from "../../generated/prisma/client.js";
+
+const publicFields = { id: true, username: true, email: true } as const;
+
+export async function createUser(username: string, email: string, passwordHash: string) {
+    try {
+        return await prisma.user.create({
+            data: { username, email, password_hash: passwordHash },
+            select: publicFields,
+        });
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            return null;
+        }
+        throw error;
+    }
+}
+
+export function findCredentials(email: string) {
+    return prisma.user.findUnique({ where: { email }, select: { id: true, password_hash: true } });
+}
+
+export function findPublicUser(id: string) {
+    return prisma.user.findUnique({ where: { id }, select: publicFields });
+}

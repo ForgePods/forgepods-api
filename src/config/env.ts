@@ -6,7 +6,8 @@ dotenv.config();
 export const envSchema = z.object({
     PORT: z.coerce.number(),
     NODE_ENV: z.enum(["development","production"]),
-    DATABASE_URL: z.string()
+    DATABASE_URL: z.string(),
+    SESSION_SECRET: z.string().min(32)
 });
 
 export type EnvType = z.infer<typeof envSchema>;
