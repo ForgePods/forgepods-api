@@ -5,28 +5,41 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "build": "tsc -b",
+    "build": "prisma generate && tsc -b",
     "start": "node dist/index.js",
-    "dev": " tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node ./dist/index.js\" "
+    "dev": " tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node ./dist/index.js\" ",
+    "jobs": "node dist/jobs/main.js",
+    "seed": "node dist/modules/templates/seed.js",
+    "test": "node --import ./test/environment.mjs --test --test-concurrency=1 test/*.integration.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.18.3",
   "dependencies": {
-    "@prisma/adapter-pg": "^7.9.1",
-    "@prisma/client": "^7.9.1",
+    "@aws-sdk/client-s3": "^3.1181.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "amqplib": "^2.4.3",
     "dotenv": "^17.4.2",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
+    "http-proxy": "^1.18.1",
     "pg": "^8.22.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "@types/http-proxy": "^1.17.17",
     "@types/node": "^26.1.2",
     "@types/pg": "^8.20.0",
-    "prisma": "^7.9.1",
+    "prisma": "^7.10.1",
     "tsc-watch": "^7.2.1",
     "typescript": "^7.0.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0",
+      "effect@>=3 <3.22.1": "^3.22.1"
+    }
   }
 }

@@ -64,6 +64,12 @@ model Forge {
   owner       User        @relation(fields: [owner_id], references: [id], onDelete: Cascade)
   template    Template    @relation(fields: [template_id], references: [id], onDelete: Restrict)
   workspace   Workspace?
+  create_key  String?
+  create_hash String?
+  jobs        ForgeJob[]
+
+  @@unique([owner_id, create_key])
+  @@index([owner_id, created_at, id])
 
   @@unique([owner_id, slug])
   @@index([owner_id])
@@ -81,5 +87,45 @@ model Workspace {
   error_message    String?
   created_at       DateTime              @default(now()) @db.Timestamptz(3)
   updated_at       DateTime              @updatedAt @db.Timestamptz(3)
+  @@index([desired_state, last_activity_at])
   forge            Forge                 @relation(fields: [forge_id], references: [id], onDelete: Cascade)
+}
+
+model ForgeJob {
+  id           BigInt   @id @default(autoincrement())
+  forge_id     String   @db.Uuid
+  kind         String
+  available_at DateTime @default(now()) @db.Timestamptz(3)
+  attempts     Int      @default(0)
+  forge        Forge    @relation(fields: [forge_id], references: [id], onDelete: Cascade)
+
+  @@index([available_at, id])
+  @@index([forge_id, kind])
+}
+
+model AccessTicket {
+  digest     String   @id
+  owner_id   String   @db.Uuid
+  forge_id   String   @db.Uuid
+  session_hash String
+  session_end DateTime @db.Timestamptz(3)
+  audience   String
+  expires_at DateTime @db.Timestamptz(3)
+
+  @@index([expires_at])
+}
+
+model AuthWindow {
+  key        String   @id
+  expires_at DateTime @db.Timestamptz(3)
+  hits       Int
+
+  @@index([expires_at])
+}
+
+model RevokedSession {
+  digest     String   @id
+  expires_at DateTime @db.Timestamptz(3)
+
+  @@index([expires_at])
 }

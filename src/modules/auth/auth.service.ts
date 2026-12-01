@@ -1,4 +1,5 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import db from "../../config/database/prismaClient.js";
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import env from "../../config/env.js";
 import { createUser, findCredentials, findPublicUser } from "./auth.repository.js";
 import type { Login, Registration } from "./auth.schema.js";
@@ -32,16 +33,31 @@ export async function login({ email, password }: Login) {
     const valid = timingSafeEqual(key, Buffer.from(match?.[2] ?? "0".repeat(128), "hex"));
     if (!user || !match || !valid) return null;
 
-    const payload = `${user.id}.${Date.now() + sessionLifetimeMs}`;
+    const payload = `${user.id}.${Date.now() + sessionLifetimeMs}.${randomBytes(16).toString("hex")}`;
     return `${payload}.${signature(payload)}`;
 }
 
-export function getSessionUser(token: string) {
-    const match = /^([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.(\d{13})\.([a-f0-9]{64})$/.exec(token);
+export const sessionDigest = (token: string) => createHash("sha256").update(token).digest("hex");
+
+export function verifiedSession(token: string) {
+    // Pre-existing signed sessions have no nonce.
+    const match = /^([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.(\d{13})(?:\.[a-f0-9]{32})?\.([a-f0-9]{64})$/.exec(token);
     if (!match) return null;
     const [, id, expires, mac] = match;
     if (!id || !mac || Number(expires) <= Date.now()) return null;
-    const expected = signature(`${id}.${expires}`);
+    const expected = signature(token.slice(0, token.lastIndexOf(".")));
     if (!timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(mac, "hex"))) return null;
-    return findPublicUser(id);
+    return { id, end: new Date(Number(expires)), digest: sessionDigest(token) };
+}
+
+export async function getSessionUser(token: string) {
+    const session = verifiedSession(token);
+    if (!session || await db.revokedSession.findUnique({ where: { digest: session.digest } })) return null;
+    return findPublicUser(session.id);
+}
+
+export async function revoke(token: string) {
+    const session = verifiedSession(token);
+    if (session) await db.revokedSession.upsert({ where: { digest: session.digest }, update: {},
+        create: { digest: session.digest, expires_at: session.end } });
 }
