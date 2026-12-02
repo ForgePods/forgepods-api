@@ -33,6 +33,7 @@ model User {
   email         String   @unique
   password_hash String
   image_url     String?
+  outfit        String   @default("scout")
   created_at    DateTime @default(now()) @db.Timestamptz(3)
   updated_at    DateTime @updatedAt @db.Timestamptz(3)
   forges        Forge[]
@@ -58,6 +59,8 @@ model Forge {
   template_id String      @db.Uuid
   name        String
   slug        String
+  station     Int
+  theme       String      @default("ember")
   status      ForgeStatus @default(creating)
   created_at  DateTime    @default(now()) @db.Timestamptz(3)
   updated_at  DateTime    @updatedAt @db.Timestamptz(3)
@@ -68,6 +71,7 @@ model Forge {
   create_hash String?
   jobs        ForgeJob[]
 
+  @@unique([owner_id, station])
   @@unique([owner_id, create_key])
   @@index([owner_id, created_at, id])
 

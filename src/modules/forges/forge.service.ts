@@ -6,10 +6,10 @@ import { HttpError } from "../../http/common.js";
 import { enqueue, fields, lockOwned, owned } from "./forge.repository.js";
 
 export const name = z.string().trim().min(1).max(100);
-export const createInput = z.strictObject({ name, templateId: z.uuid() });
+export const createInput = z.strictObject({ name, templateId: z.uuid(), theme: z.enum(["ember", "tide", "moss", "lunar", "frost", "bloom", "dune", "arcade", "storm", "archive"]).default("ember") });
 export function create(owner: string, input: z.infer<typeof createInput>, key: string) {
     const hash = createHash("sha256")
-        .update(JSON.stringify([input.name, input.templateId]))
+        .update(JSON.stringify(input.theme === "ember" ? [input.name, input.templateId] : [input.name, input.templateId, input.theme]))
         .digest("hex");
     return db.$transaction(async (tx) => {
         // Serialize submissions from this owner, including concurrent retries on different API replicas.
@@ -22,7 +22,8 @@ export function create(owner: string, input: z.infer<typeof createInput>, key: s
                 throw new HttpError(409, "Idempotency key already used for another request");
             return { forge: await owned(owner, previous.id, tx), created: false };
         }
-        if ((await tx.forge.count({ where: { owner_id: owner } })) >= env.USER_FORGE_LIMIT)
+        const occupied = new Set((await tx.forge.findMany({ where: { owner_id: owner }, select: { station: true } })).map(row => row.station));
+        if (occupied.size >= env.USER_FORGE_LIMIT)
             throw new HttpError(429, "Saved Forge limit reached");
         const template = await tx.template.findFirst({ where: { id: input.templateId, is_active: true } });
         if (!template) throw new HttpError(400, "Template is unavailable");
@@ -32,10 +33,14 @@ export function create(owner: string, input: z.infer<typeof createInput>, key: s
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, "-")
                 .replace(/^-|-$/g, "") || "forge";
+        let station = 1;
+        while (occupied.has(station)) station++;
         const forge = await tx.forge.create({
             data: {
                 id,
                 name: input.name,
+                theme: input.theme,
+                station,
                 slug: slug + "-" + id,
                 owner_id: owner,
                 template_id: template.id,

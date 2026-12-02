@@ -25,10 +25,11 @@ All Forge and template requests require the login cookie. Requests with a browse
 | --- | --- |
 | POST /auth/register | JSON username, email and password. Returns 201 with the public user. |
 | POST /auth/login | JSON email and password. Sets the HTTP-only session cookie and returns 204. |
+| PATCH /auth/me | Update your username or player outfit (scout, pilot, botanist, mechanic). Returns the public player profile. |
 | GET /auth/me | Returns the current user or 401. |
 | POST /auth/logout | Revokes the current session and clears the cookie. Returns 204. |
 | GET /templates | Returns active templates in the templates array. |
-| POST /forges | Send JSON name and templateId plus an Idempotency-Key header (1–128 letters, numbers, underscores or hyphens). Returns 201 and the Forge, initially creating. Retrying the same request returns 200 and the same Forge. Reusing the key with different input returns 409. Keys are retained for the lifetime of the Forge. |
+| POST /forges | Send JSON name, templateId and optional theme (ember, tide, moss, lunar, frost, bloom, dune, arcade, storm or archive; defaults to ember) plus an Idempotency-Key header (1–128 letters, numbers, underscores or hyphens). Returns 201 and the Forge, initially creating. Retrying the same request returns 200 and the same Forge. Reusing the key with different input returns 409. Keys are retained for the lifetime of the Forge. |
 | GET /forges | Returns forges and nextCursor. Optional limit is 1–100, default 25. Pass nextCursor as cursor to fetch the next page. |
 | GET /forges/:id | Returns the owner’s Forge, template and workspace summary. An unknown or unowned ID returns 404. |
 | PATCH /forges/:id | JSON name. Returns the renamed Forge. Its ID and slug remain stable. |

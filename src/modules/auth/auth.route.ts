@@ -11,5 +11,6 @@ router.use((_req, res, next) => {
 router.post("/register", limitAuth, controller.register);
 router.post("/login", limitAuth, controller.login);
 router.get("/me", requireUser, accountLimit("READ_LIMIT"), controller.me);
+router.patch("/me", requireUser, accountLimit("ACTION_LIMIT"), controller.patchMe);
 router.post("/logout", controller.logout);
 export default router;

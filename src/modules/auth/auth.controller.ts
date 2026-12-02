@@ -3,6 +3,8 @@ import env from "../../config/env.js";
 import { registerSchema, loginSchema } from "./auth.schema.js";
 import * as auth from "./auth.service.js";
 
+import { z } from "zod";
+import { updatePlayer } from "./auth.repository.js";
 import { cookieName, cookieValue } from "../../http/common.js";
 
 export async function register(req: Request, res: Response) {
@@ -44,4 +46,19 @@ export async function logout(req: Request, res: Response) {
             secure: env.NODE_ENV === "production",
         })
         .sendStatus(204);
+}
+
+const playerChanges = z.strictObject({
+    username: registerSchema.shape.username.optional(),
+    outfit: z.enum(["scout", "pilot", "botanist", "mechanic"]).optional(),
+}).refine(data => Object.keys(data).length > 0);
+
+export async function patchMe(req: Request, res: Response) {
+    const data = playerChanges.parse(req.body);
+    const user = await updatePlayer(res.locals.user.id, {
+        ...(data.username !== undefined && { username: data.username }),
+        ...(data.outfit !== undefined && { outfit: data.outfit }),
+    });
+    if (!user) return res.status(409).json({ error: "Username is already in use" });
+    return res.json({ user });
 }

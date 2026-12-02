@@ -1,0 +1,1 @@
+ALTER TABLE "Forge" ADD COLUMN "theme" TEXT NOT NULL DEFAULT 'ember';

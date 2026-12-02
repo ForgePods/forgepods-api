@@ -8,6 +8,8 @@ export const fields = {
     id: true,
     name: true,
     slug: true,
+    theme: true,
+    station: true,
     status: true,
     created_at: true,
     updated_at: true,

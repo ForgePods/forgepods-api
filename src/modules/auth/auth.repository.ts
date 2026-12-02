@@ -22,5 +22,14 @@ export function findCredentials(email: string) {
 }
 
 export function findPublicUser(id: string) {
-    return prisma.user.findUnique({ where: { id }, select: publicFields });
+    return prisma.user.findUnique({ where: { id }, select: { ...publicFields, outfit: true } });
+}
+
+export async function updatePlayer(id: string, data: { username?: string; outfit?: string }) {
+    try {
+        return await prisma.user.update({ where: { id }, data, select: { ...publicFields, outfit: true } });
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
+        throw error;
+    }
 }

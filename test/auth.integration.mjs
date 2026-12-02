@@ -38,7 +38,7 @@ test("register, log in, and read the authenticated user", async t => {
     const cookie = header.split(";")[0];
     const me = await fetch(url + "/me", { headers: { cookie } });
     assert.equal(me.status, 200);
-    assert.deepEqual(await me.json(), { user });
+    assert.deepEqual(await me.json(), { user: { ...user, outfit: "scout" } });
     const tampered = cookie.slice(0, -1) + (cookie.endsWith("0") ? "1" : "0");
     assert.equal((await fetch(url + "/me", { headers: { cookie: tampered } })).status, 401);
 });
