@@ -15,6 +15,8 @@ pnpm start
 
 Run `pnpm jobs` in a second process with the same database, the broker URL, AWS region, workspace bucket and AWS role. Run the orchestrator against the same database, broker, bucket and workspace domain. The API does not need S3 credentials. Give the job runner read access to approved template prefixes and copy, list, delete and delete-version access to the managed project prefix. When using customer-managed encryption keys, grant the corresponding key permissions. S3 Object Lock or a bucket policy that prevents deletion keeps a deleting Forge queued until the storage restriction is resolved.
 
+Build the student editor image from the API repository root with `docker build -t forgepods-workspace-node:1 workspace-image`. For cluster deployment, publish the image for your nodes' architecture to a registry they can pull from and use its digest in NODE_WORKSPACE_IMAGE. The image runs code-server as UID/GID 1000 behind the authenticated gateway. The orchestrator mounts the project volume at /workspace. Its storage containers restore the project from S3 on first start, sync eligible files after each ten-second pause by default, and handle the final upload on Stop.
+
 Run `pnpm seed` once with NODE_WORKSPACE_IMAGE set to your trusted Node.js code-server image. It writes the Node starter under templates/node-web/v1 and upserts the catalog entry. The image must run code-server on 0.0.0.0:8080 behind the gateway, use /workspace as its project directory, and include Node and npm. The student runs `npm start` in the terminal for a preview on port 3000. Use versioned, immutable template prefixes for new seed versions.
 
 ## Browser API
