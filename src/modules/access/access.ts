@@ -46,6 +46,7 @@ export const launch: RequestHandler = async (req, res) => {
             owner_id: res.locals.user.id,
             audience,
             session_hash: session.digest,
+            session_version: session.version,
             session_end: session.end,
             expires_at: new Date(Math.min(session.end.getTime(), Date.now() + ticketLifetime)),
         },
@@ -61,13 +62,13 @@ export const launch: RequestHandler = async (req, res) => {
     );
 };
 
-async function readyWorkspace(owner: string, id: string) {
+async function readyWorkspace(owner: string, id: string, version: number) {
     return db.workspace.findFirst({
         where: {
             forge_id: id,
             desired_state: "running",
             status: "ready",
-            forge: { owner_id: owner, status: "active" },
+            forge: { owner_id: owner, owner: { session_version: version }, status: "active" },
         },
         select: { last_started_at: true },
     });
@@ -80,12 +81,12 @@ export const exchange: RequestHandler = async (req, res) => {
         .regex(/^[\w-]{43}$/)
         .parse(req.body?.ticket);
     const rows = await db.$queryRaw<
-        { owner_id: string; session_hash: string; session_end: Date }[]
+        { owner_id: string; session_hash: string; session_end: Date; session_version: number }[]
     >`DELETE FROM "AccessTicket"
-        WHERE digest=${digest(token)} AND forge_id=${site.id}::uuid AND audience=${site.audience} AND expires_at>now() RETURNING owner_id,session_hash,session_end`;
+        WHERE digest=${digest(token)} AND forge_id=${site.id}::uuid AND audience=${site.audience} AND expires_at>now() RETURNING owner_id,session_hash,session_end,session_version`;
     const owner = rows[0]?.owner_id;
     if (!owner) throw new HttpError(403, "Invalid or expired access ticket");
-    const ready = await readyWorkspace(owner, site.id);
+    const ready = await readyWorkspace(owner, site.id, rows[0]!.session_version);
     if (!ready) throw new HttpError(409, "Workspace is not ready");
     const session = rows[0]!;
     if (await db.revokedSession.findUnique({ where: { digest: session.session_hash } }))
@@ -97,6 +98,7 @@ export const exchange: RequestHandler = async (req, res) => {
         site.host,
         Date.now() + maxAge,
         ready.last_started_at?.getTime() ?? 0,
+        session.session_version,
     ].join("~");
     res.cookie(grantCookie, value + "~" + sign(value), {
         path: "/",
@@ -110,7 +112,9 @@ export const exchange: RequestHandler = async (req, res) => {
 
 export async function authorize(req: IncomingMessage, site: Site, openingSocket = false) {
     const token = cookieValue(req.headers.cookie, grantCookie);
-    const [owner, sessionHash, host, expires, started, mac, ...rest] = token.split("~");
+    const fields = token.split("~");
+    const mac = fields.pop();
+    const [owner, sessionHash, host, expires, started, version] = fields;
     if (
         !owner ||
         !sessionHash ||
@@ -118,18 +122,19 @@ export async function authorize(req: IncomingMessage, site: Site, openingSocket 
         !expires ||
         !started ||
         !mac ||
-        rest.length ||
+        (fields.length !== 5 && fields.length !== 6) ||
+        (version !== undefined && !/^\d{1,10}$/.test(version)) ||
         !/^\d{13}$/.test(expires) ||
         Number(expires) <= Date.now()
     )
         throw new HttpError(401, "Open this workspace from the dashboard");
-    const expected = Buffer.from(sign([owner, sessionHash, host, expires, started].join("~")));
+    const expected = Buffer.from(sign(fields.join("~")));
     const actual = Buffer.from(mac);
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
         throw new HttpError(401, "Invalid workspace session");
     if (openingSocket) await consumeWindow("ws:" + site.audience + ":" + owner, env.WS_CONNECT_LIMIT);
     const [ready, revoked] = await Promise.all([
-        readyWorkspace(owner, site.id),
+        readyWorkspace(owner, site.id, Number(version ?? 0)),
         db.revokedSession.findUnique({ where: { digest: sessionHash } }),
     ]);
     if (revoked || !ready || String(ready.last_started_at?.getTime() ?? 0) !== started)

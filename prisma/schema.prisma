@@ -31,6 +31,8 @@ model User {
   id            String   @id @default(uuid()) @db.Uuid
   username      String   @unique
   email         String   @unique
+  session_version Int @default(0)
+  recovery      PasswordRecovery?
   password_hash String
   image_url     String?
   outfit        String   @default("scout")
@@ -111,6 +113,7 @@ model AccessTicket {
   digest     String   @id
   owner_id   String   @db.Uuid
   forge_id   String   @db.Uuid
+  session_version Int @default(0)
   session_hash String
   session_end DateTime @db.Timestamptz(3)
   audience   String
@@ -131,5 +134,16 @@ model RevokedSession {
   digest     String   @id
   expires_at DateTime @db.Timestamptz(3)
 
+  @@index([expires_at])
+}
+
+model PasswordRecovery {
+  user_id      String @id @db.Uuid
+  challenge    String @unique @db.Uuid
+  expires_at   DateTime @db.Timestamptz(3)
+  available_at DateTime? @db.Timestamptz(3)
+  attempts     Int @default(0)
+  user         User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([available_at])
   @@index([expires_at])
 }

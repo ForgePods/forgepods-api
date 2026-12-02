@@ -18,11 +18,11 @@ export async function createUser(username: string, email: string, passwordHash: 
 }
 
 export function findCredentials(email: string) {
-    return prisma.user.findUnique({ where: { email }, select: { id: true, password_hash: true } });
+    return prisma.user.findUnique({ where: { email }, select: { id: true, password_hash: true, session_version: true } });
 }
 
-export function findPublicUser(id: string) {
-    return prisma.user.findUnique({ where: { id }, select: { ...publicFields, outfit: true } });
+export function findPublicUser(id: string, session_version: number) {
+    return prisma.user.findUnique({ where: { id, session_version }, select: { ...publicFields, outfit: true } });
 }
 
 export async function updatePlayer(id: string, data: { username?: string; outfit?: string }) {

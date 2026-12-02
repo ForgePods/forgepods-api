@@ -1,4 +1,5 @@
 import express from "express";
+import { forgotPassword, resetPassword } from "./recovery.js";
 import * as controller from "./auth.controller.js";
 
 import { accountLimit, limitAuth, requireUser } from "../../http/common.js";
@@ -9,6 +10,8 @@ router.use((_req, res, next) => {
     next();
 });
 router.post("/register", limitAuth, controller.register);
+router.post("/forgot-password", limitAuth, forgotPassword);
+router.post("/reset-password", limitAuth, resetPassword);
 router.post("/login", limitAuth, controller.login);
 router.get("/me", requireUser, accountLimit("READ_LIMIT"), controller.me);
 router.patch("/me", requireUser, accountLimit("ACTION_LIMIT"), controller.patchMe);

@@ -15,10 +15,14 @@ function deriveKey(password: string, salt: string): Promise<Buffer> {
     });
 }
 
-export async function register({ username, email, password }: Registration) {
+export async function hashPassword(password: string) {
     const salt = randomBytes(16).toString("hex");
     const key = await deriveKey(password, salt);
-    return createUser(username, email, `scrypt-v1:${salt}:${key.toString("hex")}`);
+    return `scrypt-v1:${salt}:${key.toString("hex")}`;
+}
+
+export async function register({ username, email, password }: Registration) {
+    return createUser(username, email, await hashPassword(password));
 }
 
 function signature(payload: string) {
@@ -33,7 +37,7 @@ export async function login({ email, password }: Login) {
     const valid = timingSafeEqual(key, Buffer.from(match?.[2] ?? "0".repeat(128), "hex"));
     if (!user || !match || !valid) return null;
 
-    const payload = `${user.id}.${Date.now() + sessionLifetimeMs}.${randomBytes(16).toString("hex")}`;
+    const payload = `${user.id}.${Date.now() + sessionLifetimeMs}.${randomBytes(16).toString("hex")}.${user.session_version}`;
     return `${payload}.${signature(payload)}`;
 }
 
@@ -41,19 +45,19 @@ export const sessionDigest = (token: string) => createHash("sha256").update(toke
 
 export function verifiedSession(token: string) {
     // Pre-existing signed sessions have no nonce.
-    const match = /^([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.(\d{13})(?:\.[a-f0-9]{32})?\.([a-f0-9]{64})$/.exec(token);
+    const match = /^([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.(\d{13})(?:\.[a-f0-9]{32}(?:\.(\d{1,10}))?)?\.([a-f0-9]{64})$/.exec(token);
     if (!match) return null;
-    const [, id, expires, mac] = match;
+    const [, id, expires, version, mac] = match;
     if (!id || !mac || Number(expires) <= Date.now()) return null;
     const expected = signature(token.slice(0, token.lastIndexOf(".")));
     if (!timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(mac, "hex"))) return null;
-    return { id, end: new Date(Number(expires)), digest: sessionDigest(token) };
+    return { id, version: Number(version ?? 0), end: new Date(Number(expires)), digest: sessionDigest(token) };
 }
 
 export async function getSessionUser(token: string) {
     const session = verifiedSession(token);
     if (!session || await db.revokedSession.findUnique({ where: { digest: session.digest } })) return null;
-    return findPublicUser(session.id);
+    return findPublicUser(session.id, session.version);
 }
 
 export async function revoke(token: string) {

@@ -19,6 +19,7 @@ export const envSchema = z.object({
         (value) => (value === "" ? undefined : value),
         z.string().min(1).optional(),
     ),
+    RECOVERY_EMAIL_FROM: z.preprocess(v => v === "" ? undefined : v, z.email().optional()),
     AWS_REGION: z.string().min(1).optional(),
     USER_WORKSPACE_LIMIT: positive.default(2),
     TOTAL_WORKSPACE_LIMIT: positive.default(100),
