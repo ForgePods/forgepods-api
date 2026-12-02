@@ -5,3 +5,5 @@ src/generated/prisma
 .agents
 .claude
 .windsurf
+
+*.tsbuildinfo
