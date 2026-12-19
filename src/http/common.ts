@@ -1,3 +1,5 @@
+import { report } from "../sentry.js";
+import { errorType } from "../logger.js";
 import type { RequestHandler, ErrorRequestHandler } from "express";
 import { createHmac } from "node:crypto";
 import { ZodError } from "zod";
@@ -79,7 +81,10 @@ export const errors: ErrorRequestHandler = (err, _req, res, next) => {
               : err.type === "entity.too.large"
                 ? 413
                 : 500;
-    if (status === 500) console.error("API request failed", err.name, err.code);
+    if (status >= 500) {
+        report(err);
+        res.locals.errorType = errorType(err);
+    }
     if (err instanceof RateLimitError) res.set("Retry-After", String(err.retryAfter));
     res.status(status).json({
         error: err instanceof HttpError ? err.message : status === 500 ? "Request failed" : "Invalid request",

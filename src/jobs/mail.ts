@@ -1,3 +1,5 @@
+import { report } from "../sentry.js";
+import { log } from "../logger.js";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { setTimeout as sleep } from "node:timers/promises";
 import db from "../config/database/prismaClient.js";
@@ -28,8 +30,9 @@ try {
                 }));
             });
             if (!sent) await sleep(1500);
-        } catch {
-            console.error("Recovery mail worker will retry");
+        } catch (error) {
+            report(error, "mail");
+            log.warn("Recovery mail worker will retry");
             await sleep(3000);
         }
     }

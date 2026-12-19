@@ -1,21 +1,22 @@
+import { log, errorType } from "../../logger.js";
 import prismaClient from "./prismaClient.js";
 
 export default async function connectDB(){
     try{
         await prismaClient.$connect();
-        console.log("DataBase connected successfully");
+        log.info("Database connected successfully");
     } catch (error) {
-        console.log("Error while connecting to DataBase:", error);
+        log.fatal({ errorType: errorType(error) }, "Database connection failed");
         process.exit(1);
     }
 };
 
 process.on("SIGINT",async ()=>{
     await prismaClient.$disconnect();
-    console.log("DataBase disconnected");
+    log.info("Database disconnected");
 });
 
 process.on("SIGTERM",async ()=>{
     await prismaClient.$disconnect();
-    console.log("DataBase disconnected");
+    log.info("Database disconnected");
 });

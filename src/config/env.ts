@@ -4,6 +4,7 @@ import { z } from "zod";
 const positive = z.coerce.number().int().positive();
 const domain = z.string().regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]+$/);
 export const envSchema = z.object({
+    METRICS_PORT: positive.max(65535).optional(),
     PORT: positive.max(65535),
     NODE_ENV: z.enum(["development", "production"]),
     DATABASE_URL: z.string().min(1),

@@ -1,4 +1,12 @@
+import { report } from "../sentry.js";
+import { log, errorType } from "../logger.js";
+import { Counter } from "@prometheus-io/client";
 import type { Pool, PoolClient } from "pg";
+
+const retries = new Counter({
+    name: "forgepods_job_retries_total",
+    help: "Failed job attempts scheduled for retry",
+});
 
 type Job = { id: string; forge_id: string; kind: string; attempts: number };
 export type Effects = {
@@ -79,6 +87,10 @@ async function processJob(client: PoolClient, job: Job, effects: Effects) {
         return;
     } else if (["START_WORKSPACE", "STOP_WORKSPACE", "DELETE_WORKSPACE"].includes(job.kind)) {
         await effects.publish(job.kind, forge.workspace, job.id);
+        log.info({
+            jobId: job.id, forgeId: job.forge_id,
+            workspaceId: forge.workspace, kind: job.kind,
+        }, "Command published");
     } else throw new Error("Unknown Forge job type");
     await client.query('DELETE FROM "ForgeJob" WHERE id=$1', [job.id]);
 }
@@ -91,12 +103,12 @@ export async function runOne(pool: Pool, effects: Effects) {
         try {
             await processJob(client, job, effects);
         } catch (error) {
-            console.error(
-                "Forge job will retry",
-                job.id,
-                job.kind,
-                error instanceof Error ? error.name : "unknown",
-            );
+            if (job.attempts === 2) report(error, "jobs"); // Once, on the third failure.
+            retries.inc();
+            log.warn({
+                jobId: job.id, forgeId: job.forge_id, kind: job.kind,
+                attempt: job.attempts + 1, errorType: errorType(error),
+            }, "Forge job will retry");
             const delay = Math.min(300, 2 ** Math.min(9, job.attempts));
             await client.query(
                 `UPDATE "ForgeJob" SET attempts=attempts+1, available_at=now()+($2 * interval '1 second') WHERE id=$1`,

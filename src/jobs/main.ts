@@ -1,3 +1,6 @@
+import { report } from "../sentry.js";
+import { serveMetrics } from "../metrics-server.js";
+import { log, errorType } from "../logger.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Pool } from "pg";
 import { S3Client } from "@aws-sdk/client-s3";
@@ -16,9 +19,10 @@ const s3 = new S3Client({
     requestHandler: { connectionTimeout: 5000, requestTimeout: 60_000 },
 });
 const pool = new Pool({ connectionString: env.DATABASE_URL, max: 1, connectionTimeoutMillis: 5000 });
-pool.on("error", () => console.error("Job database connection closed"));
+pool.on("error", () => log.error("Job database connection closed"));
 const effects = { ...storage(s3, env.WORKSPACE_S3_BUCKET), publish: broker.publish };
 let stopping = false;
+const metrics = serveMetrics(env.METRICS_PORT);
 for (const signal of ["SIGTERM", "SIGINT"])
     process.once(signal, () => {
         stopping = true;
@@ -33,11 +37,13 @@ try {
             }
             if (!(await runOne(pool, effects))) await sleep(500);
         } catch (error) {
-            console.error("Job runner will retry", error instanceof Error ? error.name : "unknown");
+            report(error, "jobs");
+            log.warn({ errorType: errorType(error) }, "Job runner will retry");
             await sleep(1000);
         }
     }
 } finally {
+    metrics?.close();
     await broker.close();
     s3.destroy();
     await pool.end();

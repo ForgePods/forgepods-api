@@ -41,7 +41,8 @@ forges.get("/:id/workspace", accountLimit("READ_LIMIT"), async (req, res) =>
 );
 for (const action of ["start", "stop"] as const) {
     forges.post(`/:id/workspace/${action}`, accountLimit("ACTION_LIMIT", action), async (req, res) => {
-        const workspace = await transition(res.locals.user.id, z.uuid().parse(req.params.id), action === "start");
+        res.locals.forgeId = z.uuid().parse(req.params.id);
+        const workspace = await transition(res.locals.user.id, res.locals.forgeId, action === "start");
         res.status(workspace.status === (action === "start" ? "ready" : "stopped") ? 200 : 202).json(
             workspace,
         );
