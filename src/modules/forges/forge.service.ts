@@ -95,6 +95,8 @@ export function remove(owner: string, id: string) {
     return db.$transaction(async (tx) => {
         const forge = await lockOwned(tx, owner, id);
         if (forge.status === "deleting") return;
+        if (forge.workspace?.desired_state === "stopped" && forge.workspace.status !== "stopped")
+            throw new HttpError(409, "Wait for your files to finish saving before deleting this Forge.");
         await tx.forge.update({ where: { id }, data: { status: "deleting" } });
         // Older Forge records can lack a workspace. Create the row for the cleanup acknowledgement.
         await tx.workspace.upsert({

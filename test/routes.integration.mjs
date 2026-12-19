@@ -281,6 +281,11 @@ test("dashboard, retries, private access, stop and asynchronous deletion", async
     assert.equal((await call(w + "/start", "POST", alice)).status, 409);
     await drain();
     assert.equal(commands.filter(([type]) => type === "STOP_WORKSPACE").length, 1);
+    await db.workspace.update({ where: { forge_id: forge.id }, data: { status: "error" } });
+    assert.equal((await call(url, "DELETE", alice)).status, 409);
+    assert.equal((await call(w + "/start", "POST", alice)).status, 409);
+    assert.equal((await call(w + "/stop", "POST", alice)).status, 202);
+    await drain();
     assert.equal((await hostCall(host, "/", "GET", { cookie: grant })).status, 403);
     await db.workspace.update({ where: { forge_id: forge.id }, data: { status: "stopped" } });
     assert.equal((await call(w + "/stop", "POST", alice)).status, 200);
