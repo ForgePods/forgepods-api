@@ -11,6 +11,8 @@ export async function register(req: Request, res: Response) {
     const input = registerSchema.safeParse(req.body);
     if (!input.success)
         return res.status(400).json({ error: "Invalid registration details", issues: input.error.issues });
+    if (!env.RECOVERY_EMAIL_FROM || !env.AWS_REGION)
+        return res.status(503).json({ error: "Verification email is unavailable." });
     const user = await auth.register(input.data);
     if (!user) return res.status(409).json({ error: "Username or email already in use" });
     return res.status(201).json({ user });
@@ -20,6 +22,7 @@ export async function login(req: Request, res: Response) {
     const input = loginSchema.safeParse(req.body);
     if (!input.success) return res.status(400).json({ error: "Invalid login details" });
     const token = await auth.login(input.data);
+    if (token === false) return res.status(403).json({ code: "VERIFY_EMAIL", error: "Verify your email before logging in." });
     if (!token) return res.status(401).json({ error: "Invalid email or password" });
     return res
         .cookie(cookieName, token, {

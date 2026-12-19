@@ -1,3 +1,4 @@
+import { verificationToken } from "./verify.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -157,6 +158,8 @@ test(
             });
         }
         assert.equal((await call("/auth/register", "POST", account)).status, 201);
+        const token = await verificationToken(account.email);
+        assert.equal((await call("/auth/verify-email", "POST", { token })).status, 204);
         cookie = (await call("/auth/login", "POST", account)).headers.get("set-cookie").split(";")[0];
         const { templates } = await (await call("/templates")).json();
         const { forge } = await (

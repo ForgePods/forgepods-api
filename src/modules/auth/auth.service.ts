@@ -37,6 +37,7 @@ export async function login({ email, password }: Login) {
     const valid = timingSafeEqual(key, Buffer.from(match?.[2] ?? "0".repeat(128), "hex"));
     if (!user || !match || !valid) return null;
 
+    if (!user.email_verified) return false;
     const payload = `${user.id}.${Date.now() + sessionLifetimeMs}.${randomBytes(16).toString("hex")}.${user.session_version}`;
     return `${payload}.${signature(payload)}`;
 }

@@ -13,6 +13,8 @@ pnpm build
 pnpm start
 ```
 
+Run `pnpm mail` for both verification and password resets. Set AWS_REGION and RECOVERY_EMAIL_FROM on the API and mail worker, use an SES-authorized sender, and keep APP_ORIGIN, DATABASE_URL and SESSION_SECRET identical on both. The links last 20 minutes. The mail worker needs SES send permission. Login is blocked until verification. Existing accounts must request a link after the migration. A completed password reset also verifies the inbox.
+
 Run `pnpm jobs` in a second process with the same database, the broker URL, AWS region, workspace bucket and AWS role. Run the orchestrator against the same database, broker, bucket and workspace domain. The API does not need S3 credentials. Give the job runner read access to approved template prefixes and copy, list, delete and delete-version access to the managed project prefix. When using customer-managed encryption keys, grant the corresponding key permissions. S3 Object Lock or a bucket policy that prevents deletion keeps a deleting Forge queued until the storage restriction is resolved.
 
 Build the student editor image from the API repository root with `docker build -t forgepods-workspace-node:1 workspace-image`. For cluster deployment, publish the image for your nodes' architecture to a registry they can pull from and use its digest in NODE_WORKSPACE_IMAGE. The image runs code-server as UID/GID 1000 behind the authenticated gateway. The orchestrator mounts the project volume at /workspace. Its storage containers restore the project from S3 on first start, sync eligible files after each ten-second pause by default, and handle the final upload on Stop.
@@ -26,7 +28,9 @@ All Forge and template requests require the login cookie. Requests with a browse
 | Method and path | Request and response |
 | --- | --- |
 | POST /auth/register | JSON username, email and password. Returns 201 with the public user. |
-| POST /auth/login | JSON email and password. Sets the HTTP-only session cookie and returns 204. |
+| POST /auth/verify-email | POST the token from the email fragment. Returns 204 once. |
+| POST /auth/resend-verification | JSON email. Returns 202 without disclosing membership. Wait two minutes between requests. |
+| POST /auth/login | JSON email and password. Returns 403 with VERIFY_EMAIL for an unverified account with a valid password. Sets the HTTP-only session cookie and returns 204. |
 | PATCH /auth/me | Update your username or player outfit (scout, pilot, botanist, mechanic). Returns the public player profile. |
 | GET /auth/me | Returns the current user or 401. |
 | POST /auth/logout | Revokes the current session and clears the cookie. Returns 204. |

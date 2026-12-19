@@ -1,3 +1,4 @@
+import { verificationToken } from "./verify.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
@@ -65,6 +66,8 @@ test("dashboard, retries, private access, stop and asynchronous deletion", async
         const register = await call("/auth/register", "POST", "", body);
         assert.equal(register.status, 201);
         accounts.push((await register.json()).user.id);
+        const token = await verificationToken(body.email);
+        assert.equal((await call("/auth/verify-email", "POST", "", { token })).status, 204);
         return (await call("/auth/login", "POST", "", body)).headers.get("set-cookie").split(";")[0];
     }
     const alice = await account(),

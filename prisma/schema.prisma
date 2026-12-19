@@ -31,6 +31,7 @@ model User {
   id            String   @id @default(uuid()) @db.Uuid
   username      String   @unique
   email         String   @unique
+  email_verified Boolean @default(false)
   session_version Int @default(0)
   recovery      PasswordRecovery?
   password_hash String
@@ -138,6 +139,7 @@ model RevokedSession {
 }
 
 model PasswordRecovery {
+  verification Boolean @default(false)
   user_id      String @id @db.Uuid
   challenge    String @unique @db.Uuid
   expires_at   DateTime @db.Timestamptz(3)

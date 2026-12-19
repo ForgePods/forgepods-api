@@ -17,12 +17,13 @@ try {
                 await db.passwordRecovery.deleteMany({ where: { expires_at: { lte: new Date() } } });
                 cleanup = Date.now() + 60_000;
             }
-            const sent = await deliverOne(async (to, link) => {
+            const sent = await deliverOne(async (to, link, verification) => {
+                const action = verification ? "Verify your ForgePods email" : "Choose a new ForgePods password";
                 await ses.send(new SendEmailCommand({
                     FromEmailAddress: from, Destination: { ToAddresses: [to] },
                     Content: { Simple: {
-                        Subject: { Data: "Your ForgePods password reset" },
-                        Body: { Text: { Data: "Choose a new ForgePods password using this one-time link within 20 minutes:\n\n" + link + "\n\nIf you didn’t request this, you can ignore this email." } },
+                        Subject: { Data: verification ? action : "Your ForgePods password reset" },
+                        Body: { Text: { Data: action + " using this one-time link within 20 minutes:\n\n" + link + "\n\nIf you didn’t request this, you can ignore this email." } },
                     } },
                 }));
             });

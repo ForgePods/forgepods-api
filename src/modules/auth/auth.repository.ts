@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import prisma from "../../config/database/prismaClient.js";
 import { Prisma } from "../../generated/prisma/client.js";
 
@@ -6,7 +7,13 @@ const publicFields = { id: true, username: true, email: true } as const;
 export async function createUser(username: string, email: string, passwordHash: string) {
     try {
         return await prisma.user.create({
-            data: { username, email, password_hash: passwordHash },
+            data: {
+                username, email, password_hash: passwordHash,
+                recovery: { create: {
+                    challenge: randomUUID(), verification: true,
+                    expires_at: new Date(Date.now() + 20 * 60_000), available_at: new Date(),
+                } },
+            },
             select: publicFields,
         });
     } catch (error) {
@@ -18,11 +25,11 @@ export async function createUser(username: string, email: string, passwordHash: 
 }
 
 export function findCredentials(email: string) {
-    return prisma.user.findUnique({ where: { email }, select: { id: true, password_hash: true, session_version: true } });
+    return prisma.user.findUnique({ where: { email }, select: { id: true, email_verified: true, password_hash: true, session_version: true } });
 }
 
 export function findPublicUser(id: string, session_version: number) {
-    return prisma.user.findUnique({ where: { id, session_version }, select: { ...publicFields, outfit: true } });
+    return prisma.user.findUnique({ where: { id, session_version, email_verified: true }, select: { ...publicFields, outfit: true } });
 }
 
 export async function updatePlayer(id: string, data: { username?: string; outfit?: string }) {
