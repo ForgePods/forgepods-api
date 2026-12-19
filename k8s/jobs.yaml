@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: forgepods-jobs
+  namespace: forgepods
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgepods-jobs
+  namespace: forgepods
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: forgepods-jobs}
+  template:
+    metadata:
+      labels: {app: forgepods-jobs}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000}
+      serviceAccountName: forgepods-jobs
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: jobs
+          image: forgepods-api:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          command: ["node", "dist/jobs/main.js"]
+          envFrom:
+            - secretRef: {name: forgepods-api-env}
+            - secretRef: {name: forgepods-jobs-env}
+          env:
+            - {name: METRICS_PORT, value: "8081"}
+          ports:
+            - {name: metrics, containerPort: 8081}

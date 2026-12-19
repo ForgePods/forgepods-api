@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: forgepods-mail
+  namespace: forgepods
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgepods-mail
+  namespace: forgepods
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: forgepods-mail}
+  template:
+    metadata:
+      labels: {app: forgepods-mail}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000}
+      serviceAccountName: forgepods-mail
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: mail
+          image: forgepods-api:local
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          command: ["node", "dist/jobs/mail.js"]
+          envFrom:
+            - secretRef: {name: forgepods-api-env}
+            - secretRef: {name: forgepods-mail-env}

@@ -1,0 +1,1 @@
+resources: [service.yaml, api.yaml, jobs.yaml, mail.yaml]

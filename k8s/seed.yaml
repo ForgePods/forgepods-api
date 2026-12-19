@@ -1,0 +1,20 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: forgepods-seed
+  namespace: forgepods
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      serviceAccountName: forgepods-jobs
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: forgepods-api:local
+          command: ["node", "dist/modules/templates/seed.js"]
+          envFrom:
+            - secretRef: {name: forgepods-api-env}
+            - secretRef: {name: forgepods-jobs-env}
