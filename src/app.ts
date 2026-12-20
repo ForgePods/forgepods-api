@@ -4,6 +4,7 @@ import express from "express";
 import env, { appOrigin } from "./config/env.js";
 import prisma from "./config/database/prismaClient.js";
 import { accountLimit, browserGuard, errors, requireUser } from "./http/common.js";
+import { admin } from "./modules/admin/admin.route.js";
 import authRoutes from "./modules/auth/auth.route.js";
 import { templates } from "./modules/templates/templates.route.js";
 import { forges } from "./modules/forges/forge.route.js";
@@ -52,6 +53,7 @@ app.use((req, res, next) => {
     next();
 });
 app.use(browserGuard, express.json({ limit: "16kb" }));
+app.use("/auth/admin", requireUser, admin);
 app.use("/auth", authRoutes);
 app.use("/templates", requireUser, accountLimit("READ_LIMIT"), templates);
 app.use("/forges", requireUser, forges);
