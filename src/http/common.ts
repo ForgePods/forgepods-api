@@ -26,7 +26,9 @@ export function cookieValue(header: string | undefined, name: string) {
 export const requireUser: RequestHandler = async (req, res, next) => {
     const user = await getSessionUser(cookieValue(req.headers.cookie, cookieName));
     if (!user) throw new HttpError(401, "Authentication required");
-    res.locals.user = user;
+    const { is_admin, ...profile } = user;
+    res.locals.admin = is_admin;
+    res.locals.user = profile;
     next();
 };
 export const browserGuard: RequestHandler = (req, res, next) => {

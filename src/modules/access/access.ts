@@ -68,7 +68,7 @@ async function readyWorkspace(owner: string, id: string, version: number) {
             forge_id: id,
             desired_state: "running",
             status: "ready",
-            forge: { owner_id: owner, owner: { session_version: version, email_verified: true }, status: "active" },
+            forge: { owner_id: owner, owner: { session_version: version, email_verified: true, suspended: false }, status: "active" },
         },
         select: { last_started_at: true },
     });

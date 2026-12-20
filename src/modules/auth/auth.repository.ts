@@ -25,11 +25,11 @@ export async function createUser(username: string, email: string, passwordHash: 
 }
 
 export function findCredentials(email: string) {
-    return prisma.user.findUnique({ where: { email }, select: { id: true, email_verified: true, password_hash: true, session_version: true } });
+    return prisma.user.findUnique({ where: { email, suspended: false }, select: { id: true, email_verified: true, password_hash: true, session_version: true } });
 }
 
 export function findPublicUser(id: string, session_version: number) {
-    return prisma.user.findUnique({ where: { id, session_version, email_verified: true }, select: { ...publicFields, outfit: true } });
+    return prisma.user.findUnique({ where: { id, session_version, email_verified: true, suspended: false }, select: { ...publicFields, is_admin: true, outfit: true } });
 }
 
 export async function updatePlayer(id: string, data: { username?: string; outfit?: string }) {

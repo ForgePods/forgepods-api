@@ -27,6 +27,11 @@ export async function requestStop(tx: Tx, forgeId: string) {
 
 export function transition(owner: string, id: string, start: boolean) {
     return db.$transaction(async (tx) => {
+        // Serialize starts with suspension before locking the Forge and Workspace.
+        if (start) {
+            const users = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id=${owner}::uuid AND NOT suspended FOR SHARE`;
+            if (!users.length) throw new HttpError(401, "Session expired");
+        }
         let forge = await lockOwned(tx, owner, id);
         if (forge.status !== "active") throw new HttpError(409, "Forge is not active");
         if (!forge.workspace) {

@@ -13,7 +13,8 @@ export function create(owner: string, input: z.infer<typeof createInput>, key: s
         .digest("hex");
     return db.$transaction(async (tx) => {
         // Serialize submissions from this owner, including concurrent retries on different API replicas.
-        await tx.$queryRaw`SELECT id FROM "User" WHERE id=${owner}::uuid FOR UPDATE`;
+        const users = await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id=${owner}::uuid AND NOT suspended FOR UPDATE`;
+        if (!users.length) throw new HttpError(401, "Session expired");
         const previous = await tx.forge.findUnique({
             where: { owner_id_create_key: { owner_id: owner, create_key: key } },
         });
