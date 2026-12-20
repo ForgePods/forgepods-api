@@ -34,9 +34,9 @@ All Forge and template requests require the login cookie. Requests with a browse
 | PATCH /auth/me | Update your username or player outfit (scout, pilot, botanist, mechanic). Returns the public player profile. |
 | GET /auth/me | Returns the current user or 401. |
 | POST /auth/logout | Revokes the current session and clears the cookie. Returns 204. |
-| GET /templates | Returns active templates in the templates array. |
+| GET /templates | Returns active templates in the templates array. Each API process shares one catalog query across concurrent requests and caches successful results for 30 seconds. |
 | POST /forges | Send JSON name, templateId and optional theme (ember, tide, moss, lunar, frost, bloom, dune, arcade, storm or archive; defaults to ember) plus an Idempotency-Key header (1–128 letters, numbers, underscores or hyphens). Returns 201 and the Forge, initially creating. Retrying the same request returns 200 and the same Forge. Reusing the key with different input returns 409. Keys are retained for the lifetime of the Forge. |
-| GET /forges | Returns forges and nextCursor. Optional limit is 1–100, default 25. Pass nextCursor as cursor to fetch the next page. |
+| GET /forges | Returns forges and nextCursor. The first page also includes the same user as GET /auth/me. Optional limit is 1–100, default 25. Pass nextCursor as cursor to fetch the next page. |
 | GET /forges/:id | Returns the owner’s Forge, template and workspace summary. An unknown or unowned ID returns 404. |
 | PATCH /forges/:id | JSON name. Returns the renamed Forge. Its ID and slug remain stable. |
 | DELETE /forges/:id | Returns 202 with deleting. Poll the detail route until it returns 404. File removal and row removal continue after the browser closes. |
@@ -69,3 +69,24 @@ IDLE_MINUTES defaults to 60. The gateway records HTTP requests and client WebSoc
 Set TEST_DATABASE_URL to a dedicated, empty, migrated test database for the API tests. Run `pnpm build` then `pnpm test`. Set TEST_RABBITMQ_URL to a dedicated localhost broker and TEST_S3_ENDPOINT to a localhost S3 emulator to include the transport tests. The lifecycle tests execute pending jobs and idle maintenance in the test database. Give integration tests their own database and broker. Set TEST_ORCHESTRATOR_DIR to the built orchestrator repository to include the cross-repository lifecycle test. It starts the API, job runner and worker against a simulated Kubernetes API and exercises 1,000 dashboard reads at concurrency 20. Run the orchestrator regression tests separately. Live verification still includes opening the editor, saving exact bytes, immediately stopping, reopening, and checking those bytes, plus preview and owner isolation through the real ingress.
 
 During an upgrade, the migration creates missing workspace records and schedules unfinished deletion. For an older Forge still marked creating, a previously started workspace or existing S3 content is preserved. Empty projects resume normal starter preparation.
+
+## Admin dashboard
+
+Apply migration 20261220000000_admin with `pnpm exec prisma migrate deploy` before rolling out the API. All accounts start without admin privileges. Finish updating all API replicas before using the controls. Older binaries do not enforce suspension.
+
+### Granting and removing access
+
+From a trusted API operator shell, verify the intended account independently. Look up its UUID and verified email in the target database. Check the environment before running either command. Use the built API with its normal runtime environment.
+
+```sh
+node dist/modules/admin/role.js grant USER_UUID VERIFIED_EMAIL
+node dist/modules/admin/role.js revoke USER_UUID VERIFIED_EMAIL
+```
+
+Each change invalidates existing sessions. Sign in again and open `/admin` or use the Records office link. There is no web route for granting roles. Admins cannot suspend themselves or another admin. Revoke the target role first if suspension is necessary.
+
+### Operations
+
+The existing /auth ingress handles /auth/admin. Authenticated admins use GET /overview, POST /users (exact username or email in the JSON body), GET /workspaces (optional owner UUID and all, active or failed filter), POST /users/:id/suspension (boolean suspended) and POST /workspaces/:id/stop (empty JSON object) under that prefix. Lists return 25 records and a next cursor for after. Preserve the dashboard Origin header on POST. Reads and writes use separate admin request budgets. The API logs actor and target IDs for changes.
+
+Suspension blocks sign-in, invalidates sessions and requests a safe stop for running workspaces. Existing WebSockets are rechecked within 60 seconds. The job runner and orchestrator must be healthy for shutdown and saving to finish. Reactivation permits a fresh login and leaves workspaces stopped. A standalone stop allows the owner to start again. Use suspension for ongoing abuse. Diagnose failures using the Forge ID in operator logs. The dashboard does not expose raw worker errors or project contents.

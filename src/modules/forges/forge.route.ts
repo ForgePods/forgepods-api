@@ -25,7 +25,8 @@ forges.get("/", accountLimit("READ_LIMIT"), async (req, res) => {
             limit: z.coerce.number().int().min(1).max(100).default(25),
         })
         .parse(req.query);
-    res.json(await service.list(res.locals.user.id, limit, cursor));
+    const page = await service.list(res.locals.user.id, limit, cursor);
+    res.json(cursor ? page : { ...page, user: res.locals.user, admin: res.locals.admin || undefined });
 });
 forges.get("/:id", accountLimit("READ_LIMIT"), async (req, res) => res.json({ forge: await owned(res.locals.user.id, z.uuid().parse(req.params.id)) }));
 forges.patch("/:id", accountLimit("ACTION_LIMIT"), async (req, res) => {

@@ -111,6 +111,8 @@ test("dashboard, retries, private access, stop and asynchronous deletion", async
     ).json();
     const firstPage = await (await call("/forges?limit=1", "GET", alice)).json();
     const next = await (await call("/forges?limit=1&cursor=" + firstPage.nextCursor, "GET", alice)).json();
+    assert.deepEqual(firstPage.user, (await (await call("/auth/me", "GET", alice)).json()).user);
+    assert.equal(next.user, undefined);
     assert.notEqual(firstPage.forges[0].id, next.forges[0].id);
     assert.equal(next.nextCursor, null);
     let fail = true;
